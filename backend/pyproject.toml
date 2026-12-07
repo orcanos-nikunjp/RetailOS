@@ -87,3 +87,14 @@ source_modules = [
   "app.modules.settings.domain",
 ]
 forbidden_modules = ["sqlalchemy", "fastapi", "httpx", "anthropic", "starlette", "psycopg"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# Only the app package is installed (migrations/, tests/, scripts/ are not packages to ship).
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.json"]
