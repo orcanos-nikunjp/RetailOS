@@ -4,7 +4,7 @@ FROM python:3.14-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # WeasyPrint (A4 invoices) needs Pango; pg_dump/pg_restore 17 for backups; tini reaps child processes.
-RUN apt-get update \
+RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends curl ca-certificates gnupg tini libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
@@ -17,7 +17,7 @@ COPY pyproject.toml ./
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
-RUN pip install ".[pdf]" && useradd --system --uid 10001 --home /app retailos && mkdir -p /data && chown retailos /data
+RUN pip install --upgrade pip setuptools && pip install ".[pdf]" && useradd --system --uid 10001 --home /app retailos && mkdir -p /data && chown retailos /data
 
 USER retailos
 ENV RETAILOS_DATA_DIR=/data RETAILOS_BACKUP_DIR=/backups RETAILOS_PG_BIN=/usr/lib/postgresql/17/bin
