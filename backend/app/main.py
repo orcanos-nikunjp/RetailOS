@@ -115,6 +115,12 @@ def setup(body: SetupIn, session: Session = Depends(get_session, scope="function
     return {"status": "READY", "adminUsername": admin.username}
 
 
+def _has_nul(request: Request) -> bool:
+    if "\x00" in request.url.path:
+        return True
+    return any("\x00" in k or "\x00" in v for k, v in request.query_params.multi_items())
+
+
 def serve_web(app: FastAPI, root: Path) -> None:
     """Serve the built web app (single-container hosting). Unknown paths get index.html (client-side routes)."""
     root = root.resolve()
@@ -158,7 +164,16 @@ def create_app() -> FastAPI:
         trace_id = request.headers.get("X-Trace-Id") or uuid.uuid4().hex
         request.state.trace_id = trace_id
         start = time.perf_counter()
-        response = await call_next(request)
+        if _has_nul(request):  # PostgreSQL text can't hold NUL: reject it as invalid input, not a 500
+            response: Response = problems.problem(
+                422,
+                "VALIDATION_FAILED",
+                "Some fields are invalid",
+                request,
+                errors=[{"field": "query", "message": "NUL characters are not allowed"}],
+            )
+        else:
+            response = await call_next(request)
         response.headers["X-Trace-Id"] = trace_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"

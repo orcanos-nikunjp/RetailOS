@@ -17,7 +17,8 @@ COPY pyproject.toml ./
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
-RUN pip install --upgrade pip setuptools && pip install ".[pdf]" && useradd --system --uid 10001 --home /app retailos && mkdir -p /data && chown retailos /data
+RUN pip install --upgrade pip setuptools && pip install ".[pdf]" \
+ && pip uninstall -y setuptools && rm -rf /usr/local/lib/python3.14/ensurepip/_bundled && useradd --system --uid 10001 --home /app retailos && mkdir -p /data && chown retailos /data
 
 USER retailos
 ENV RETAILOS_DATA_DIR=/data RETAILOS_BACKUP_DIR=/backups RETAILOS_PG_BIN=/usr/lib/postgresql/17/bin

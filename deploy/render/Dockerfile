@@ -27,7 +27,8 @@ COPY backend/pyproject.toml ./
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY backend/alembic.ini ./
-RUN pip install --upgrade pip setuptools && pip install ".[pdf]" && useradd --system --uid 10001 --home /app retailos \
+RUN pip install --upgrade pip setuptools && pip install ".[pdf]" \
+ && pip uninstall -y setuptools && rm -rf /usr/local/lib/python3.14/ensurepip/_bundled && useradd --system --uid 10001 --home /app retailos \
  && mkdir -p /data /backups && chown retailos /data /backups
 COPY --from=web /web/dist ./web
 COPY deploy/render/start.sh ./start.sh
