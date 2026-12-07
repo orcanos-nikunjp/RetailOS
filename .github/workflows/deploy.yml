@@ -1,0 +1,85 @@
+# Continuous deployment to Render: every push to main runs the full CI gate (ci.yml); only if it is green,
+# the "production" environment's Render deploy hook is called for exactly this commit, the deploy is followed
+# until it is live, and the site is smoke-tested.
+#
+# production environment (Settings > Environments > production):
+#   secret   RENDER_DEPLOY_HOOK_URL  Render > service > Settings > Deploy Hook (required)
+#   secret   RENDER_API_KEY          Render > Account settings > API keys (optional: wait for the deploy result)
+#   variable RENDER_APP_URL          e.g. https://retailos-xxxx.onrender.com (optional: smoke test + link)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false   # never cut a deployment off half way
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: ${{ vars.RENDER_APP_URL }}
+    steps:
+      - name: Trigger the Render deploy of this commit
+        id: trigger
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Add the RENDER_DEPLOY_HOOK_URL secret to the production environment"; exit 1
+          fi
+          body=$(curl -fsS -X POST "${HOOK}&ref=${GITHUB_SHA}")
+          deploy_id=$(echo "$body" | jq -r '.deploy.id // empty')
+          service_id=$(echo "$HOOK" | sed -E 's#.*/deploy/(srv-[^?]+).*#\1#')
+          echo "Render deploy ${deploy_id:-?} started for ${GITHUB_SHA}"
+          echo "deploy_id=$deploy_id" >> "$GITHUB_OUTPUT"
+          echo "service_id=$service_id" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until the deploy is live
+        env:
+          API_KEY: ${{ secrets.RENDER_API_KEY }}
+          DEPLOY_ID: ${{ steps.trigger.outputs.deploy_id }}
+          SERVICE_ID: ${{ steps.trigger.outputs.service_id }}
+        run: |
+          if [ -z "$API_KEY" ] || [ -z "$DEPLOY_ID" ]; then
+            echo "::notice::No RENDER_API_KEY secret: deploy triggered, result not followed. Check the Render dashboard."
+            exit 0
+          fi
+          for i in $(seq 1 120); do   # up to 30 minutes (free builds are slow)
+            status=$(curl -fsS -H "Authorization: Bearer $API_KEY" -H "Accept: application/json" \
+              "https://api.render.com/v1/services/$SERVICE_ID/deploys/$DEPLOY_ID" | jq -r '.status')
+            echo "$(date +%T) $status"
+            case "$status" in
+              live) exit 0 ;;
+              build_failed|update_failed|canceled|pre_deploy_failed|deactivated)
+                echo "::error::Render deploy $DEPLOY_ID ended as $status. See the Render logs."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Render deploy did not finish in 30 minutes"; exit 1
+
+      - name: Smoke test
+        if: vars.RENDER_APP_URL != ''
+        env:
+          APP: ${{ vars.RENDER_APP_URL }}
+        run: |
+          for i in $(seq 1 20); do   # a sleeping free instance takes up to a minute to wake
+            if curl -fsS "$APP/api/v1/health" | grep -q '"ok"' && curl -fsS "$APP/" | grep -qi '<div id="root"'; then
+              echo "Healthy: $APP"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$APP is not healthy"; exit 1

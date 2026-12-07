@@ -2,10 +2,11 @@
 # coverage >= 80%, end-to-end critical journeys. A red job blocks the merge.
 name: CI
 
+# Runs on pull requests, and from deploy.yml (push to main) as the gate before every deployment.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

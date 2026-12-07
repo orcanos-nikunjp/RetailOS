@@ -44,8 +44,25 @@ Render deploys from a Git repository.
 To start empty with the setup wizard instead, set `RETAILOS_DEMO_SEED` to `0` in Render (Environment) before the
 first start.
 
-## Updating
-Push to `main`: Render rebuilds and redeploys on its own. Database migrations run on start.
+## Updating: the deployment pipeline
+`.github/workflows/deploy.yml` runs on every push to `main`:
+1. The full CI gate (`ci.yml`): lint, types, module boundaries, security scans, backend tests with the 80% coverage
+   gate, frontend tests and build, end-to-end journeys, and image scans.
+2. Only if all of it passes, the `production` environment's Render deploy hook deploys exactly that commit.
+   Render's own auto-deploy is off (`render.yaml`), so untested code never goes live.
+3. It waits until Render reports the deploy live, then smoke-tests the site.
+
+Database migrations run when the new version starts.
+
+One-time setup, after the Render service exists. In GitHub, go to the repository's Settings > Environments >
+**production**:
+| Kind | Name | Where to get it |
+| --- | --- | --- |
+| Secret | `RENDER_DEPLOY_HOOK_URL` | Render > retailos > Settings > Deploy Hook (required) |
+| Secret | `RENDER_API_KEY` | Render > Account settings > API Keys (lets the pipeline wait for the result) |
+| Variable | `RENDER_APP_URL` | The service address, e.g. `https://retailos-xxxx.onrender.com` |
+
+To redeploy without a code change, go to Actions > Deploy > Run workflow.
 
 ## If something goes wrong
 | Symptom | Check |

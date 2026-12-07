@@ -9,7 +9,7 @@ services:
     dockerfilePath: ./deploy/render/Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health
-    autoDeploy: true
+    autoDeploy: false          # GitHub Actions deploys after CI passes (.github/workflows/deploy.yml)
     envVars:
       - key: RETAILOS_DATABASE_URL
         sync: false            # Render asks for it: paste the Neon connection string

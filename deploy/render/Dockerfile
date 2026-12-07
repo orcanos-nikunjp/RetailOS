@@ -13,13 +13,13 @@ RUN npm run build
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# WeasyPrint (A4 invoices) needs Pango; pg_dump 17 for the backup screen; tini reaps child processes.
+# WeasyPrint (A4 invoices) needs Pango; pg_dump 18 (matches Neon) for the backup screen; tini reaps child processes.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates gnupg tini libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
- && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 \
  && apt-get purge -y gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -34,7 +34,7 @@ COPY deploy/render/start.sh ./start.sh
 
 USER retailos
 ENV RETAILOS_ENV=production RETAILOS_WEB_DIR=/app/web RETAILOS_DATA_DIR=/data RETAILOS_BACKUP_DIR=/backups \
-    RETAILOS_PG_BIN=/usr/lib/postgresql/17/bin
+    RETAILOS_PG_BIN=/usr/lib/postgresql/18/bin
 EXPOSE 10000
 ENTRYPOINT ["tini", "--"]
 CMD ["sh", "/app/start.sh"]
