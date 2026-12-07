@@ -60,7 +60,7 @@ th,td{{border-bottom:1px solid #ccc;padding:4px;text-align:left;vertical-align:t
 
 def render_pdf(doc: InvoiceDoc) -> bytes:
     try:
-        from weasyprint import HTML  # type: ignore[import-untyped]
+        from weasyprint import HTML  # type: ignore[import-untyped, import-not-found, unused-ignore]
 
         result: bytes = HTML(string=render_html(doc)).write_pdf()
         return result
