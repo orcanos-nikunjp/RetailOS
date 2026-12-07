@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
+    "@neon/auth": "^0.8.2",
     "@radix-ui/react-dialog": "^1.3.3",
     "@tanstack/react-query": "^5.108.6",
     "@zxing/browser": "^0.2.1",

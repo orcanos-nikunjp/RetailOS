@@ -12,8 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.users.application import audit
+from app.modules.users.domain.identity import IdentityClaims, IdentityError, IdentityProvider
 from app.modules.users.domain.rules import (
     RoleLimits,
+    validate_email,
     validate_password,
     validate_pin,
     validate_username,
@@ -22,11 +24,78 @@ from app.modules.users.infrastructure.models import Permission, RefreshSession, 
 from app.shared.auth import security
 from app.shared.config.settings import get_settings
 from app.shared.kernel.actor import EMPLOYEE_DEFAULT, Actor, Perm
-from app.shared.kernel.errors import Conflict, DomainError, Forbidden, NotFound, Unauthorized
+from app.shared.kernel.errors import (
+    BadRequest,
+    Conflict,
+    DomainError,
+    Forbidden,
+    NotFound,
+    ServiceUnavailable,
+    Unauthorized,
+)
 from app.shared.kernel.ids import utcnow
 
 ROLE_ADMIN = "Admin"
 ROLE_EMPLOYEE = "Employee"
+
+
+# ---------- identity provider (Neon Auth) ----------
+
+_identity_override: IdentityProvider | None = None
+_identity: IdentityProvider | None = None
+
+
+def set_identity(provider: IdentityProvider | None) -> None:
+    """Tests install a fake; None goes back to configuration."""
+    global _identity_override
+    _identity_override = provider
+
+
+def identity() -> IdentityProvider | None:
+    """The configured identity provider, or None when passwords are kept locally (offline shop install)."""
+    global _identity
+    if _identity_override is not None:
+        return _identity_override
+    s = get_settings()
+    if not s.uses_neon_auth:
+        return None
+    if _identity is None:
+        from app.modules.users.infrastructure.neon_auth import NeonAuthIdentity
+
+        origin = s.neon_auth_origin or (s.cors_origins[0] if s.cors_origins else "http://localhost:5173")
+        _identity = NeonAuthIdentity(s.neon_auth_base_url, s.neon_auth_jwks_url, origin)
+    return _identity
+
+
+def _identity_failure(exc: IdentityError) -> DomainError:
+    if exc.code in {"IDENTITY_UNAVAILABLE", "IDENTITY_MISCONFIGURED"}:
+        return ServiceUnavailable(str(exc), code=exc.code)
+    if exc.code == "EMAIL_TAKEN":
+        return Conflict(str(exc), code=exc.code)
+    if exc.code in {"TOKEN_INVALID", "USER_INACTIVE"}:
+        return Unauthorized(str(exc), code=exc.code)
+    return DomainError(str(exc), code=exc.code)
+
+
+def create_sign_in_account(email: str, password: str, name: str) -> str | None:
+    """Create the Neon Auth account for a user. Returns its id, or None when passwords are kept locally."""
+    provider = identity()
+    if provider is None:
+        return None
+    try:
+        return provider.create_account(email, password, name)
+    except IdentityError as exc:
+        raise _identity_failure(exc) from exc
+
+
+def verify_identity_token(token: str) -> IdentityClaims:
+    provider = identity()
+    if provider is None:
+        raise Unauthorized("Invalid or expired token", code="TOKEN_INVALID")
+    try:
+        return provider.verify(token)
+    except IdentityError as exc:
+        raise _identity_failure(exc) from exc
 
 
 @dataclass(frozen=True)
@@ -89,6 +158,8 @@ def _issue(session: Session, user: User) -> TokenPair:
 
 
 def login(session: Session, username: str, password: str, ip: str | None) -> TokenPair:
+    if identity() is not None:
+        raise BadRequest("Sign in with your email on the sign-in screen", code="PASSWORD_LOGIN_MOVED")
     user = session.scalar(select(User).where(User.username == username.lower()))
     if user is None or not user.is_active or not security.verify_secret(user.password_hash, password):
         audit.record(session, None, "login_failed", "user", None, after={"username": username, "ip": ip})
@@ -140,7 +211,39 @@ def touch_session_activity(session: Session, user_id: uuid.UUID) -> None:
         rs.last_used_at = utcnow()
 
 
+def _user_for_subject(session: Session, subject: str) -> User:
+    user = session.scalar(select(User).where(User.auth_user_id == subject))
+    if user is None:
+        raise Unauthorized("This sign-in isn't linked to a RetailOS user. Ask the shop owner.", code="USER_NOT_LINKED")
+    if not user.is_active:
+        raise Unauthorized("User is inactive", code="USER_INACTIVE")
+    return user
+
+
+def load_actor_for_identity(session: Session, claims: IdentityClaims, ip: str | None) -> Actor:
+    return actor_for(_user_for_subject(session, claims.subject), ip)
+
+
+def identity_sign_in(session: Session, claims: IdentityClaims, ip: str | None) -> User:
+    """Called once after the browser signs in with Neon Auth: audit the login and record the time."""
+    user = _user_for_subject(session, claims.subject)
+    user.last_login_at = utcnow()
+    audit.record(session, actor_for(user, ip), "login", "user", user.id, after={"via": "neon_auth"})
+    return user
+
+
+def password_changed(session: Session, actor: Actor) -> None:
+    """The browser changed the password with Neon Auth (it checks the current one); clear the first-login flag."""
+    if identity() is None:
+        raise BadRequest("Use the change-password form", code="LOCAL_PASSWORDS")
+    user = _get_user(session, actor.user_id)
+    user.must_change_password = False
+    audit.record(session, actor, "password_changed", "user", user.id, after={"via": "neon_auth"})
+
+
 def change_password(session: Session, actor: Actor, current: str, new: str) -> None:
+    if identity() is not None:
+        raise BadRequest("Change your password on the sign-in service", code="PASSWORD_LOGIN_MOVED")
     user = _get_user(session, actor.user_id)
     if not security.verify_secret(user.password_hash, current):
         raise DomainError("Current password is wrong", code="INVALID_CREDENTIALS")
@@ -206,19 +309,26 @@ def _get_role(session: Session, role_id: uuid.UUID) -> Role:
     return role
 
 
-USER_FIELDS = ["username", "full_name", "role_id", "store_id", "is_active"]
+USER_FIELDS = ["username", "full_name", "email", "role_id", "store_id", "is_active"]
 
 
 def create_user(session: Session, actor: Actor, data: dict[str, Any]) -> User:
     validate_username(data["username"])
     validate_password(data["password"])
+    email = normalise_email(data.get("email"))
+    if identity() is not None and not email:
+        raise DomainError("Enter the user's email: it is their sign-in", code="EMAIL_REQUIRED")
     if session.scalar(select(User).where(User.username == data["username"])):
         raise Conflict("Username already exists", code="USERNAME_TAKEN")
+    _check_email_free(session, email)
     _get_role(session, data["role_id"])
+    auth_user_id = create_sign_in_account(email, data["password"], data["full_name"]) if email else None
     user = User(
         username=data["username"],
         full_name=data["full_name"],
-        password_hash=security.hash_secret(data["password"]),
+        email=email,
+        auth_user_id=auth_user_id,
+        password_hash=None if auth_user_id else security.hash_secret(data["password"]),
         role_id=data["role_id"],
         store_id=data.get("store_id") or actor.store_id,
         must_change_password=True,
@@ -251,9 +361,25 @@ def update_user(session: Session, actor: Actor, user_id: uuid.UUID, data: dict[s
         if not user.is_active:
             for rs in session.scalars(select(RefreshSession).where(RefreshSession.user_id == user.id)):
                 rs.revoked = True
+    if "email" in data and normalise_email(data["email"]) != user.email:
+        if user.auth_user_id:
+            raise DomainError("The sign-in email can't be changed once the account exists", code="EMAIL_LOCKED")
+        user.email = normalise_email(data["email"])
+        _check_email_free(session, user.email, user.id)
     if data.get("password"):
         validate_password(data["password"])
-        user.password_hash = security.hash_secret(data["password"])
+        if identity() is None:
+            user.password_hash = security.hash_secret(data["password"])
+        elif user.auth_user_id:
+            raise DomainError(
+                "The user resets their own password from the sign-in screen", code="PASSWORD_RESET_SELF_SERVICE"
+            )
+        else:
+            # A user from before Neon Auth: create their sign-in account with this temporary password.
+            if not user.email:
+                raise DomainError("Enter the user's email: it is their sign-in", code="EMAIL_REQUIRED")
+            user.auth_user_id = create_sign_in_account(user.email, data["password"], user.full_name)
+            user.password_hash = None
         user.must_change_password = True
     if data.get("pin"):
         validate_pin(data["pin"])
@@ -263,6 +389,19 @@ def update_user(session: Session, actor: Actor, user_id: uuid.UUID, data: dict[s
     session.refresh(user)
     audit.record(session, actor, "update", "user", user.id, before=before, after=audit.snapshot(user, USER_FIELDS))
     return user
+
+
+def normalise_email(email: str | None) -> str | None:
+    if not email or not email.strip():
+        return None
+    email = email.strip().lower()
+    validate_email(email)
+    return email
+
+
+def _check_email_free(session: Session, email: str | None, user_id: uuid.UUID | None = None) -> None:
+    if email and session.scalar(select(User.id).where(User.email == email, User.id != user_id)):
+        raise Conflict("Another user has this email", code="EMAIL_TAKEN")
 
 
 def list_users(session: Session) -> list[User]:

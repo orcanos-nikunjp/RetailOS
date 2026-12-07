@@ -56,6 +56,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Config
+         * @description Public: tells the web app how to sign in, so one build works in the cloud and in an offline shop.
+         */
+        get: operations["auth_config_api_v1_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Identity Session
+         * @description After a Neon Auth sign-in: verify the token, audit the login and return the signed-in user.
+         */
+        post: operations["identity_session_api_v1_auth_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Password Changed
+         * @description The web app changed the password with Neon Auth; clears the forced change on first sign-in (USR-04).
+         */
+        post: operations["password_changed_api_v1_auth_password_changed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -2169,6 +2229,16 @@ export interface components {
              */
             at: string;
         };
+        /** AuthConfigOut */
+        AuthConfigOut: {
+            /**
+             * Provider
+             * @description neon_auth: password sign-in through Neon Auth; local: RetailOS passwords
+             */
+            provider: string;
+            /** Neonauthurl */
+            neonAuthUrl?: string | null;
+        };
         /** BackupOut */
         BackupOut: {
             /**
@@ -2924,6 +2994,8 @@ export interface components {
             username: string;
             /** Fullname */
             fullName: string;
+            /** Email */
+            email: string | null;
             /**
              * Roleid
              * Format: uuid
@@ -3793,6 +3865,11 @@ export interface components {
             adminUsername: string;
             /** Adminfullname */
             adminFullName: string;
+            /**
+             * Adminemail
+             * @description Owner's sign-in; needed with Neon Auth
+             */
+            adminEmail?: string | null;
             /** Adminpassword */
             adminPassword: string;
             /** Adminpin */
@@ -3918,6 +3995,11 @@ export interface components {
             username: string;
             /** Fullname */
             fullName: string;
+            /**
+             * Email
+             * @description Sign-in email; required with Neon Auth
+             */
+            email?: string | null;
             /** Password */
             password: string;
             /** Pin */
@@ -3941,6 +4023,8 @@ export interface components {
             username: string;
             /** Fullname */
             fullName: string;
+            /** Email */
+            email: string | null;
             /**
              * Roleid
              * Format: uuid
@@ -3964,6 +4048,8 @@ export interface components {
         UserPatch: {
             /** Fullname */
             fullName?: string | null;
+            /** Email */
+            email?: string | null;
             /** Roleid */
             roleId?: string | null;
             /** Storeid */
@@ -4373,6 +4459,91 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+            /** @description Error (RFC 9457 problem details) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    auth_config_api_v1_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfigOut"];
+                };
+            };
+            /** @description Error (RFC 9457 problem details) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    identity_session_api_v1_auth_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Error (RFC 9457 problem details) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    password_changed_api_v1_auth_password_changed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error (RFC 9457 problem details) */
             default: {

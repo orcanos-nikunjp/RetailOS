@@ -46,7 +46,12 @@ class User(Entity, Base):
     __table_args__ = S
     username: Mapped[str] = mapped_column(String(60), unique=True)
     full_name: Mapped[str] = mapped_column(String(120))
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # Sign-in email. With Neon Auth it is the account's login; without it, optional contact data.
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, default=None)
+    # Neon Auth user id (token `sub`). Set when RetailOS creates the sign-in account (ADR 0012).
+    auth_user_id: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
+    # Local password (offline shop installs only). Empty when Neon Auth holds the password.
+    password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     pin_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.role.id"))
     store_id: Mapped[uuid.UUID] = mapped_column(index=True)

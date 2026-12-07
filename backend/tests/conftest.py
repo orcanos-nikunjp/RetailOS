@@ -24,6 +24,9 @@ _TMP = Path(tempfile.mkdtemp(prefix="retailos-test-"))
 
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or start_cluster(_TMP, "retailos_test")
+# No test reaches Neon: drop the variables `neon env pull` writes (Neon Auth, Object Storage, pooled URLs).
+for _name in [n for n in os.environ if n.startswith(("NEON_", "AWS_")) or n.startswith("DATABASE_URL")]:
+    del os.environ[_name]
 os.environ.update(
     {
         "RETAILOS_DATABASE_URL": DATABASE_URL,
@@ -183,6 +186,7 @@ def fakes(tmp_path: Path) -> Iterator[Fakes]:
     ai_services.set_provider(None)
     set_printer_driver(None)
     set_storage(None)
+    user_services.set_identity(None)
 
 
 def _limiters() -> list[Any]:

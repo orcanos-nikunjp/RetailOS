@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import os
 import random
 import sys
 from datetime import datetime, timedelta
@@ -65,6 +66,7 @@ def seed(profile: str, products: int, days: int, bills_per_day: int, rng: random
             },
             "admin_username": "admin",
             "admin_full_name": "Shop Owner",
+            "admin_email": os.environ.get("RETAILOS_DEMO_ADMIN_EMAIL", "admin@retailos-demo.example"),
             "admin_password": "Admin1234",
             "admin_pin": "1234",
             "template": profile,
@@ -78,6 +80,7 @@ def seed(profile: str, products: int, days: int, bills_per_day: int, rng: random
         {
             "username": "asha",
             "full_name": "Asha (cashier)",
+            "email": os.environ.get("RETAILOS_DEMO_CASHIER_EMAIL", "asha@retailos-demo.example"),
             "password": "Asha12345",
             "pin": "5678",
             "role_id": emp_role.id,

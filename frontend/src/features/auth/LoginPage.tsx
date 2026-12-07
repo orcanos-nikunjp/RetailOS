@@ -8,22 +8,27 @@ const LAST_USER = "retailos.lastUser";
 
 /** Password sign-in, or quick PIN sign-in at the counter (USR-01, USR-02). */
 export function LoginPage() {
-  const { loginPassword, loginPin } = useAuth();
+  const { loginPassword, loginPin, provider } = useAuth();
+  // With Neon Auth, password sign-in uses the email; the PIN switch still uses the username.
+  const byEmail = provider === "neon_auth";
   const nav = useNavigate();
   const [mode, setMode] = useState<"password" | "pin">(localStorage.getItem(LAST_USER) ? "pin" : "password");
   const [username, setUsername] = useState(localStorage.getItem(LAST_USER) ?? "");
+  const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (value = secret) => {
     setError(null);
-    if (!username.trim()) return setError("Enter your username");
+    const passwordByEmail = byEmail && mode === "password";
+    const login = (passwordByEmail ? email : username).trim();
+    if (!login) return setError(passwordByEmail ? "Enter your email" : "Enter your username");
     if (!value) return setError(mode === "pin" ? "Enter your PIN" : "Enter your password");
     setBusy(true);
     try {
-      const me = await (mode === "pin" ? loginPin(username.trim(), value) : loginPassword(username.trim(), value));
-      localStorage.setItem(LAST_USER, username.trim());
+      const me = await (mode === "pin" ? loginPin(login, value) : loginPassword(login, value));
+      localStorage.setItem(LAST_USER, me.username);
       nav(me.permissions.includes("reports.view") ? "/" : "/pos", { replace: true });
     } catch (e) {
       setSecret("");
@@ -65,7 +70,11 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-        <Field label="Username">{(p) => <Input {...p} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
+        {byEmail && mode === "password" ? (
+          <Field label="Email">{(p) => <Input {...p} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+        ) : (
+          <Field label="Username">{(p) => <Input {...p} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
+        )}
         {mode === "password" ? (
           <Field label="Password">
             {(p) => <Input {...p} type="password" autoComplete="current-password" value={secret} onChange={(e) => setSecret(e.target.value)} />}

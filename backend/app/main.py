@@ -83,6 +83,7 @@ class SetupIn(ApiModel):
     store: StoreIn
     admin_username: str
     admin_full_name: str = Field(min_length=1, max_length=120)
+    admin_email: str | None = Field(default=None, max_length=254, description="Owner's sign-in; needed with Neon Auth")
     admin_password: str
     admin_pin: str
     template: Literal["clothing", "grocery", "watches", "icecream"] = "clothing"

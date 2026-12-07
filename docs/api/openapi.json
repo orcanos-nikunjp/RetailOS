@@ -163,6 +163,105 @@
         }
       }
     },
+    "/api/v1/auth/config": {
+      "get": {
+        "tags": [
+          "auth & users"
+        ],
+        "summary": "Auth Config",
+        "description": "Public: tells the web app how to sign in, so one build works in the cloud and in an offline shop.",
+        "operationId": "auth_config_api_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (RFC 9457 problem details)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "post": {
+        "tags": [
+          "auth & users"
+        ],
+        "summary": "Identity Session",
+        "description": "After a Neon Auth sign-in: verify the token, audit the login and return the signed-in user.",
+        "operationId": "identity_session_api_v1_auth_session_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (RFC 9457 problem details)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/password-changed": {
+      "post": {
+        "tags": [
+          "auth & users"
+        ],
+        "summary": "Password Changed",
+        "description": "The web app changed the password with Neon Auth; clears the forced change on first sign-in (USR-04).",
+        "operationId": "password_changed_api_v1_auth_password_changed_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Error (RFC 9457 problem details)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -9359,6 +9458,31 @@
         ],
         "title": "AuditOut"
       },
+      "AuthConfigOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "neon_auth: password sign-in through Neon Auth; local: RetailOS passwords"
+          },
+          "neonAuthUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neonauthurl"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "AuthConfigOut"
+      },
       "BackupOut": {
         "properties": {
           "id": {
@@ -11675,6 +11799,17 @@
             "type": "string",
             "title": "Fullname"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "roleId": {
             "type": "string",
             "format": "uuid",
@@ -11730,6 +11865,7 @@
           "id",
           "username",
           "fullName",
+          "email",
           "roleId",
           "roleName",
           "storeId",
@@ -14307,6 +14443,19 @@
             "minLength": 1,
             "title": "Adminfullname"
           },
+          "adminEmail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adminemail",
+            "description": "Owner's sign-in; needed with Neon Auth"
+          },
           "adminPassword": {
             "type": "string",
             "title": "Adminpassword"
@@ -14648,6 +14797,19 @@
             "minLength": 1,
             "title": "Fullname"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Sign-in email; required with Neon Auth"
+          },
           "password": {
             "type": "string",
             "maxLength": 200,
@@ -14709,6 +14871,17 @@
             "type": "string",
             "title": "Fullname"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "roleId": {
             "type": "string",
             "format": "uuid",
@@ -14749,6 +14922,7 @@
           "id",
           "username",
           "fullName",
+          "email",
           "roleId",
           "roleName",
           "storeId",
@@ -14772,6 +14946,18 @@
               }
             ],
             "title": "Fullname"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "roleId": {
             "anyOf": [

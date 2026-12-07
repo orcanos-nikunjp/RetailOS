@@ -2,6 +2,23 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- Neon deployment: `neon.ts` declares Postgres, Neon Auth, the `uploads` Object Storage bucket and the `status`
+  Neon Function (`functions/status`). `neon deploy` provisions them and writes `.env.local`.
+- Password sign-in through Neon Auth when `NEON_AUTH_BASE_URL` is set (ADR 0012): email sign-in in the web app,
+  JWTs verified against Neon Auth's JWKS, sign-in accounts created when the admin adds a user, a forced password
+  change on first sign-in, `GET /auth/config`, `POST /auth/session`, `POST /auth/password-changed`. The PIN switch,
+  approval PINs, roles and the audit log stay in RetailOS. Offline installs keep local passwords.
+- Users have an email (sign-in with Neon Auth, optional otherwise); setup asks for the owner's email.
+- Files (product photos, invoice PDFs, logos, campaign images) go to Neon Object Storage when `AWS_ENDPOINT_URL_S3`
+  is set, so they survive restarts of the cloud container.
+
+### Changed
+- The API reads Neon's pooled `DATABASE_URL` when `RETAILOS_DATABASE_URL` is not set. Migrations and backups use the
+  direct `DATABASE_URL_UNPOOLED` (or `RETAILOS_DATABASE_URL_DIRECT`); `pg_dump`/`pg_restore` get `sslmode` from the URL.
+
 ## [1.0.0] - 2026-12-07
 
 First release: milestones 0–7 of the specification.

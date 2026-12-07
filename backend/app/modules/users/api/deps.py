@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.users.application import services
 from app.shared.api.http import client_ip
-from app.shared.auth.security import decode_token
+from app.shared.auth.security import decode_token, is_local_token
 from app.shared.db.base import get_session
 from app.shared.kernel.actor import Actor
 from app.shared.kernel.errors import Forbidden, Unauthorized
@@ -26,8 +26,15 @@ def current_actor(
 ) -> Actor:
     if credentials is None:
         raise Unauthorized("Sign in required", code="UNAUTHORIZED")
-    payload = decode_token(credentials.credentials, "access")
-    actor = services.load_actor(session, uuid.UUID(payload["sub"]), client_ip(request))
+    token = credentials.credentials
+    if is_local_token(token):
+        # Issued by RetailOS: PIN switch on the counter, or every sign-in on an offline install.
+        payload = decode_token(token, "access")
+        actor = services.load_actor(session, uuid.UUID(payload["sub"]), client_ip(request))
+    else:
+        # Password sign-in through Neon Auth: verify the JWT against its JWKS, then map `sub` to the user.
+        claims = services.verify_identity_token(token)
+        actor = services.load_actor_for_identity(session, claims, client_ip(request))
     request.state.actor = actor
     return actor
 

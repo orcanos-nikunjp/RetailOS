@@ -16,7 +16,7 @@ from app.modules.users.application import services as users
 from app.modules.users.domain.rules import validate_password, validate_pin, validate_username
 from app.modules.users.infrastructure.models import User
 from app.shared.auth import security
-from app.shared.kernel.errors import Conflict
+from app.shared.kernel.errors import Conflict, DomainError
 from app.shared.kernel.ids import new_id
 
 
@@ -31,12 +31,21 @@ def setup(session: Session, data: dict[str, Any]) -> User:
     validate_username(data["admin_username"])
     validate_password(data["admin_password"])
     validate_pin(data["admin_pin"])
+    email = users.normalise_email(data.get("admin_email"))
+    if users.identity() is not None and not email:
+        raise DomainError("Enter the owner's email: it is their sign-in", code="EMAIL_REQUIRED")
     store = settings.create_store(session, {"id": new_id(), **data["store"]})
     admin_role, _ = users.ensure_builtin_roles(session)
+    # With Neon Auth the password goes to the sign-in service; RetailOS keeps only the link (ADR 0012).
+    auth_user_id = (
+        users.create_sign_in_account(email, data["admin_password"], data["admin_full_name"]) if email else None
+    )
     admin = User(
         username=data["admin_username"],
         full_name=data["admin_full_name"],
-        password_hash=security.hash_secret(data["admin_password"]),
+        email=email,
+        auth_user_id=auth_user_id,
+        password_hash=None if auth_user_id else security.hash_secret(data["admin_password"]),
         pin_hash=security.hash_secret(data["admin_pin"]),
         role_id=admin_role.id,
         store_id=store.id,

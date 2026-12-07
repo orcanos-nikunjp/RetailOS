@@ -7,8 +7,8 @@ The database is on Neon. Phones can install the app and use the camera, because 
 
 **Free-tier limits:**
 - The app sleeps after 15 minutes without visits. The first visit after that takes about a minute.
-- Disk isn't kept between restarts: uploaded product photos and backup files disappear on redeploy or restart.
-  Data in the database is kept.
+- Disk isn't kept between restarts: backup files disappear on redeploy or restart. Photos and invoices are kept
+  when Neon Object Storage is configured (below); without it they disappear too. Data in the database is kept.
 - Printers on your shop network can't be reached from the cloud.
 
 ## 1. Database: Neon (5 minutes)
@@ -18,6 +18,29 @@ The database is on Neon. Phones can install the app and use the camera, because 
 3. On the project dashboard, click **Connect**, turn **Connection pooling** on, and copy the connection string. It
    looks like `postgresql://user:password@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
    Keep it private.
+
+### Neon services with the CLI (instead of steps 1-3 above)
+The repository has a `neon.ts` that declares Postgres, Neon Auth, an `uploads` bucket and the `status` function.
+```sh
+npm i -g neon@latest && neon login
+neon deploy                        # provisions everything and writes .env.local (secrets: never commit it)
+cd backend && set -a && . ../.env.local && set +a && alembic upgrade head   # migrations use the direct URL
+```
+Copy these from `.env.local` into Render (Environment): `DATABASE_URL` as `RETAILOS_DATABASE_URL`,
+`DATABASE_URL_UNPOOLED` as `RETAILOS_DATABASE_URL_DIRECT`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and the four
+`AWS_*` values. Set `RETAILOS_NEON_AUTH_ORIGIN` to the Render address and trust it in Neon Auth:
+`neon neon-auth domain add https://retailos-xxxx.onrender.com`.
+
+What changes with Neon:
+- **Sign-in** is by email and password through Neon Auth (ADR 0012). The owner's email is asked in the setup
+  wizard; staff get an email and a first password from the owner and must change it at first sign-in. The PIN
+  switch on the counter works as before. The demo shop's logins are `admin@retailos-demo.example` / `Admin1234`
+  and `asha@retailos-demo.example` / `Asha12345`.
+- **Photos, invoices and logos** go to the `uploads` bucket, so they survive restarts.
+- **Status:** `GET https://<branch-id>-status.compute...neon.tech/` (`neon functions list` shows the URL) with a
+  shop admin's sign-in token returns database latency, schema version and the WhatsApp/AI outbox counts.
+- **Backups** with `pg_dump` need a client at least as new as the Neon server (PostgreSQL 18 at the time of writing);
+  Neon's own point-in-time restore covers the cloud database.
 
 ## 2. Code on GitHub (5 minutes)
 Render deploys from a Git repository.

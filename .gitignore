@@ -29,3 +29,5 @@ backups/
 
 # Local dev database (start-retailos.bat)
 .devdata/
+.neon
+.env.local

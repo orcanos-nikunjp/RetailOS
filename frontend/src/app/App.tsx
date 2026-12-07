@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { api, ApiError } from "@/api-client/client";
 import { PinApprovalProvider } from "@/components/PinApproval";
 import { Loading } from "@/components/ui/States";
+import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { SetupWizard } from "@/features/auth/SetupWizard";
 import { PublicFeedbackPage } from "@/features/public/PublicFeedbackPage";
@@ -44,10 +45,12 @@ export function makeQueryClient(): QueryClient {
 }
 
 function Guard({ perm, children }: { perm?: string; children: ReactNode }) {
-  const { me, ready, can } = useAuth();
+  const { me, ready, can, provider } = useAuth();
   const location = useLocation();
   if (!ready) return <Loading />;
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Neon Auth: an owner-set first password must be replaced before anything else (USR-04).
+  if (provider === "neon_auth" && me.mustChangePassword) return <ChangePasswordPage />;
   if (perm && !can(perm)) return <p className="p-6">You don't have access to this page. Ask the shop owner to change your role.</p>;
   return <>{children}</>;
 }

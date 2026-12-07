@@ -64,6 +64,14 @@ def decode_token(token: str, expected_type: str) -> dict[str, Any]:
     return payload
 
 
+def is_local_token(token: str) -> bool:
+    """RetailOS's own tokens (PIN switch, offline installs) are HS256; Neon Auth tokens are EdDSA."""
+    try:
+        return jwt.get_unverified_header(token).get("alg") == ALGORITHM
+    except jwt.PyJWTError:
+        return False
+
+
 def create_signed_token(purpose: str, subject: str, days: int = 30) -> str:
     """Signed token for public links (feedback QR, registration). Purpose-bound so tokens can't be reused."""
     now = utcnow()

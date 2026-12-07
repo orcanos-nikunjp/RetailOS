@@ -11,6 +11,7 @@ from app.shared.kernel.errors import DomainError
 
 PIN_RE = re.compile(r"^\d{4,6}$")
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,60}$")
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 
 
 def validate_password(password: str) -> None:
@@ -19,6 +20,11 @@ def validate_password(password: str) -> None:
             "Password must be at least 8 characters and contain a letter and a digit",
             code="WEAK_PASSWORD",
         )
+
+
+def validate_email(email: str) -> None:
+    if len(email) > 254 or not EMAIL_RE.match(email):
+        raise DomainError("Enter a valid email address", code="INVALID_EMAIL")
 
 
 def validate_pin(pin: str) -> None:

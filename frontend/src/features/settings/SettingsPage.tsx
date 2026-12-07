@@ -287,6 +287,7 @@ function UsersTab() {
             <Table rows={rows} rowKey={(r) => r.id} columns={[
               { key: "u", header: "Username", render: (r) => r.username },
               { key: "n", header: "Name", render: (r) => r.fullName },
+              { key: "e", header: "Email", render: (r) => r.email ?? "—" },
               { key: "r", header: "Role", render: (r) => (
                 <Select aria-label={`Role of ${r.username}`} className="py-1" value={r.roleId} onChange={(e) => void run(() => api.patch(`/users/${r.id}`, { roleId: e.target.value }).then(() => qc.invalidateQueries({ queryKey: ["users"] })), "Role changed")}>
                   {roles.data?.map((ro) => <option key={ro.id} value={ro.id}>{ro.name}</option>)}
@@ -320,14 +321,17 @@ function UsersTab() {
 
 function NewUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ username: "", fullName: "", password: "", pin: "", roleId: roles.find((r) => r.name !== "Admin")?.id ?? roles[0]?.id ?? "" });
+  const { provider } = useAuth();
+  const emailRequired = provider === "neon_auth";
+  const [f, setF] = useState({ username: "", fullName: "", email: "", password: "", pin: "", roleId: roles.find((r) => r.name !== "Admin")?.id ?? roles[0]?.id ?? "" });
   const [err, setErr] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emailRequired && !f.email.trim()) return setErr("Enter the email the user signs in with");
     if (f.password.length < 8) return setErr("Password needs at least 8 characters");
     if (f.pin && !/^\d{4,6}$/.test(f.pin)) return setErr("PIN must be 4 to 6 digits");
     try {
-      await api.post("/users", { ...f, pin: f.pin || null });
+      await api.post("/users", { ...f, email: f.email.trim() || null, pin: f.pin || null });
       await qc.invalidateQueries({ queryKey: ["users"] });
       onClose();
     } catch (e2) {
@@ -339,7 +343,8 @@ function NewUserDialog({ roles, onClose }: { roles: Role[]; onClose: () => void 
       <form onSubmit={submit} className="space-y-2">
         <Field label="Username">{(p) => <Input {...p} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
         <Field label="Full name">{(p) => <Input {...p} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />}</Field>
-        <Field label="Password">{(p) => <Input {...p} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
+        <Field label={emailRequired ? "Email (signs in with this)" : "Email (optional)"}>{(p) => <Input {...p} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}</Field>
+        <Field label={emailRequired ? "First password (they change it on first sign-in)" : "Password"}>{(p) => <Input {...p} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
         <Field label="PIN (for quick sign-in)">{(p) => <Input {...p} type="password" inputMode="numeric" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />}</Field>
         <Field label="Role">{(p) => <Select {...p} value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select>}</Field>
         {err ? <p role="alert" className="text-sm text-red-600">{err}</p> : null}

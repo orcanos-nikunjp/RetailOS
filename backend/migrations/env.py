@@ -13,7 +13,7 @@ config = context.config
 
 
 def _url() -> str:
-    return context.get_x_argument(as_dictionary=True).get("url") or get_settings().database_url
+    return context.get_x_argument(as_dictionary=True).get("url") or get_settings().database_url_direct
 
 
 def include_name(name: str | None, type_: str, _parent: object) -> bool:

@@ -8,7 +8,7 @@ import subprocess  # nosec B404 - fixed binaries, no shell, arguments are not us
 import uuid
 from datetime import timedelta
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -46,6 +46,10 @@ def _conn_args(database_url: str) -> tuple[list[str], dict[str, str]]:
         u.path.lstrip("/"),
     ]
     env = {**os.environ, "PGPASSWORD": unquote(u.password or "")}
+    # Hosted databases (Neon) require TLS: carry sslmode from the URL over to the libpq tools.
+    sslmode = parse_qs(u.query).get("sslmode")
+    if sslmode:
+        env["PGSSLMODE"] = sslmode[0]
     return args, env
 
 
@@ -69,7 +73,7 @@ def run_backup(session: Session, actor: Actor | None) -> Backup:
     path = s.backup_dir / file_name
     session.add(backup)
     session.flush()
-    args, env = _conn_args(s.database_url)
+    args, env = _conn_args(s.database_url_direct)
     try:
         _run([_binary("pg_dump"), "-Fc", "-f", str(path), *args], env)
         _run([_binary("pg_restore"), "--list", str(path)], env)  # verify the archive is readable
@@ -94,7 +98,7 @@ def restore(session: Session, actor: Actor, backup_id: uuid.UUID) -> None:
     audit.record(session, actor, "restore_started", "backup", backup.id)
     session.commit()
     session.close()
-    args, env = _conn_args(s.database_url)
+    args, env = _conn_args(s.database_url_direct)
     _run(
         [
             _binary("pg_restore"),

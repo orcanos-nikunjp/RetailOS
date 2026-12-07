@@ -36,6 +36,7 @@ let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 let onSessionExpired: () => void = () => undefined;
 let approvalHandler: ((retry: boolean) => Promise<string | null>) | null = null;
+let tokenRefresher: (() => Promise<string | null>) | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -45,6 +46,13 @@ export function getAccessToken(): string | null {
 }
 export function setSessionExpiredHandler(fn: () => void): void {
   onSessionExpired = fn;
+}
+/**
+ * Neon Auth sessions: a fresh short-lived JWT comes from the sign-in service, not from the refresh cookie.
+ * Null goes back to the RetailOS refresh cookie (PIN switch, offline installs).
+ */
+export function setTokenRefresher(fn: (() => Promise<string | null>) | null): void {
+  tokenRefresher = fn;
 }
 /** Registered by the PIN dialog: asked for an admin PIN when the server answers APPROVAL_REQUIRED. */
 export function setApprovalHandler(fn: ((retry: boolean) => Promise<string | null>) | null): void {
@@ -95,6 +103,10 @@ async function toProblem(res: Response): Promise<Problem> {
 export async function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
+      if (tokenRefresher) {
+        accessToken = await tokenRefresher();
+        return Boolean(accessToken);
+      }
       const res = await fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" });
       if (!res.ok) return false;
       const data = (await res.json()) as { accessToken: string };

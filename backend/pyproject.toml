@@ -21,6 +21,7 @@ dependencies = [
   "fpdf2>=2.7",
   "tzdata>=2024.1",
   "email-validator>=2.1",
+  "boto3>=1.40",  # Neon Object Storage (S3 API) for photos, invoices and logos
 ]
 
 [project.optional-dependencies]
@@ -59,6 +60,10 @@ python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["app/modules/*/domain", "app/shared/kernel"]
+
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

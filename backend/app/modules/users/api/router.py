@@ -6,16 +6,18 @@ from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from app.modules.users.api.deps import current_actor, require
+from app.modules.users.api.deps import bearer, current_actor, require
 from app.modules.users.application import audit, services
 from app.shared.api.http import client_ip
 from app.shared.api.schemas import ApiModel, Page, clamp_limit, decode_cursor, encode_cursor
 from app.shared.config.settings import get_settings
 from app.shared.db.base import get_session
 from app.shared.kernel.actor import Actor, Perm
+from app.shared.kernel.errors import Unauthorized
 
 router = APIRouter(tags=["auth & users"])
 REFRESH_COOKIE = "retailos_refresh"
@@ -47,6 +49,7 @@ class UserOut(ApiModel):
     id: uuid.UUID
     username: str
     full_name: str
+    email: str | None
     role_id: uuid.UUID
     role_name: str
     store_id: uuid.UUID
@@ -75,6 +78,7 @@ def _user_out(u: Any) -> UserOut:
         id=u.id,
         username=u.username,
         full_name=u.full_name,
+        email=u.email,
         role_id=u.role_id,
         role_name=u.role.name,
         store_id=u.store_id,
@@ -102,6 +106,53 @@ def _token_response(response: Response, pair: services.TokenPair) -> TokenOut:
         must_change_password=pair.must_change_password,
         user=_user_out(pair.user),
     )
+
+
+class AuthConfigOut(ApiModel):
+    provider: str = Field(description="neon_auth: password sign-in through Neon Auth; local: RetailOS passwords")
+    neon_auth_url: str | None = None
+
+
+@router.get("/auth/config", response_model=AuthConfigOut)
+def auth_config() -> AuthConfigOut:
+    """Public: tells the web app how to sign in, so one build works in the cloud and in an offline shop."""
+    s = get_settings()
+    if services.identity() is None:
+        return AuthConfigOut(provider="local")
+    return AuthConfigOut(provider="neon_auth", neon_auth_url=s.neon_auth_base_url or None)
+
+
+def _me_out(user: Any, actor: Actor) -> MeOut:
+    return MeOut(
+        **_user_out(user).model_dump(),
+        permissions=sorted(actor.permissions),
+        max_discount_pct=actor.max_discount_pct,
+        can_see_cost=actor.can_see_cost,
+    )
+
+
+@router.post("/auth/session", response_model=MeOut)
+def identity_session(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    session: Session = Depends(get_session, scope="function"),
+) -> MeOut:
+    """After a Neon Auth sign-in: verify the token, audit the login and return the signed-in user."""
+    if credentials is None:
+        raise Unauthorized("Sign in required", code="UNAUTHORIZED")
+    claims = services.verify_identity_token(credentials.credentials)
+    user = services.identity_sign_in(session, claims, client_ip(request))
+    return _me_out(user, services.actor_for(user, client_ip(request)))
+
+
+@router.post("/auth/password-changed", status_code=204)
+def password_changed(
+    actor: Actor = Depends(current_actor),
+    session: Session = Depends(get_session, scope="function"),
+) -> Response:
+    """The web app changed the password with Neon Auth; clears the forced change on first sign-in (USR-04)."""
+    services.password_changed(session, actor)
+    return Response(status_code=204)
 
 
 @router.post("/auth/login", response_model=TokenOut)
@@ -133,8 +184,6 @@ def refresh(
 ) -> TokenOut:
     token = (body.refresh_token if body else None) or retailos_refresh
     if not token:
-        from app.shared.kernel.errors import Unauthorized
-
         raise Unauthorized("No refresh token", code="SESSION_EXPIRED")
     return _token_response(response, services.refresh(session, token))
 
@@ -171,17 +220,13 @@ def change_password(
 def me(actor: Actor = Depends(current_actor), session: Session = Depends(get_session, scope="function")) -> MeOut:
     user = services._get_user(session, actor.user_id)
     services.touch_session_activity(session, actor.user_id)
-    return MeOut(
-        **_user_out(user).model_dump(),
-        permissions=sorted(actor.permissions),
-        max_discount_pct=actor.max_discount_pct,
-        can_see_cost=actor.can_see_cost,
-    )
+    return _me_out(user, actor)
 
 
 class UserCreate(ApiModel):
     username: str = Field(min_length=3, max_length=60)
     full_name: str = Field(min_length=1, max_length=120)
+    email: str | None = Field(default=None, max_length=254, description="Sign-in email; required with Neon Auth")
     password: str = Field(min_length=8, max_length=200)
     pin: str | None = Field(default=None, min_length=4, max_length=6)
     role_id: uuid.UUID
@@ -190,6 +235,7 @@ class UserCreate(ApiModel):
 
 class UserPatch(ApiModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: str | None = Field(default=None, max_length=254)
     role_id: uuid.UUID | None = None
     store_id: uuid.UUID | None = None
     is_active: bool | None = None

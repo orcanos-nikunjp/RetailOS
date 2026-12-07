@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/app/auth";
 import { api } from "@/api-client/client";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -12,6 +13,8 @@ const TEMPLATES = [
 
 /** First-run setup (SET-01): shop details, business type and the owner account. */
 export function SetupWizard({ onDone }: { onDone: () => void }) {
+  // With Neon Auth the owner signs in with an email; the username stays for the PIN switch.
+  const emailRequired = useAuth().provider === "neon_auth";
   const [f, setF] = useState({
     name: "",
     address: "",
@@ -21,6 +24,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     template: "clothing",
     adminUsername: "admin",
     adminFullName: "",
+    adminEmail: "",
     adminPassword: "",
     adminPin: "",
   });
@@ -33,6 +37,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     const errs: Record<string, string> = {};
     if (!f.name.trim()) errs.name = "Enter the shop name";
     if (!f.adminFullName.trim()) errs.adminFullName = "Enter the owner's name";
+    if (emailRequired && !/^\S+@\S+\.\S+$/.test(f.adminEmail.trim())) errs.adminEmail = "Enter your email: you sign in with it";
     if (f.adminPassword.length < 8) errs.adminPassword = "Use at least 8 characters";
     if (!/^\d{4,6}$/.test(f.adminPin)) errs.adminPin = "PIN must be 4 to 6 digits";
     if (f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(f.gstin.toUpperCase())) errs.gstin = "GSTIN looks wrong — 15 characters like 24ABCDE1234F1Z5";
@@ -44,6 +49,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         store: { name: f.name, address: f.address, gstin: f.gstin.toUpperCase() || null, stateCode: f.stateCode, phone: f.phone },
         adminUsername: f.adminUsername,
         adminFullName: f.adminFullName,
+        adminEmail: f.adminEmail.trim() || null,
         adminPassword: f.adminPassword,
         adminPin: f.adminPin,
         template: f.template,
@@ -82,6 +88,9 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Your name" error={errors.adminFullName}>{(p) => <Input {...p} value={f.adminFullName} onChange={set("adminFullName")} />}</Field>
           <Field label="Username">{(p) => <Input {...p} value={f.adminUsername} onChange={set("adminUsername")} />}</Field>
+          <Field label={emailRequired ? "Email (you sign in with this)" : "Email (optional)"} error={errors.adminEmail}>
+            {(p) => <Input {...p} type="email" value={f.adminEmail} onChange={set("adminEmail")} />}
+          </Field>
           <Field label="Password" error={errors.adminPassword}>{(p) => <Input {...p} type="password" value={f.adminPassword} onChange={set("adminPassword")} />}</Field>
           <Field label="Approval PIN" error={errors.adminPin} hint="Used to approve discounts and returns">
             {(p) => <Input {...p} type="password" inputMode="numeric" value={f.adminPin} onChange={set("adminPin")} />}

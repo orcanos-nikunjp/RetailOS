@@ -12,12 +12,29 @@ services:
     autoDeploy: false          # GitHub Actions deploys after CI passes (.github/workflows/deploy.yml)
     envVars:
       - key: RETAILOS_DATABASE_URL
-        sync: false            # Render asks for it: paste the Neon connection string
+        sync: false            # Render asks for it: paste Neon's pooled DATABASE_URL (from .env.local)
+      - key: RETAILOS_DATABASE_URL_DIRECT
+        sync: false            # Neon's DATABASE_URL_UNPOOLED: migrations and backups
+      # Neon Auth (ADR 0012) and Neon Object Storage: copy from .env.local after `neon deploy`.
+      - key: NEON_AUTH_BASE_URL
+        sync: false
+      - key: NEON_AUTH_JWKS_URL
+        sync: false
+      - key: RETAILOS_NEON_AUTH_ORIGIN
+        sync: false            # the Render URL; add it too: neon neon-auth domain add https://<app>.onrender.com
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
       - key: RETAILOS_JWT_SECRET
         generateValue: true
       - key: RETAILOS_SECRET_KEY
         generateValue: true
       - key: RETAILOS_DEMO_SEED
-        value: "1"             # first start loads a demo clothing shop (admin / Admin1234)
+        value: "1"             # demo shop; with Neon Auth sign in as admin@retailos-demo.example / Admin1234
       - key: RETAILOS_TIMEZONE
         value: Asia/Kolkata
