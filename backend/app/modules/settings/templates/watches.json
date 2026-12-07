@@ -1,0 +1,27 @@
+{
+  "business_type": "watches_spectacles",
+  "name": "Watches and spectacles",
+  "tax_regime": {"regime": "GST", "prices_include_tax": true, "default_gst_rate": "18", "price_rules": []},
+  "units": ["PCS"],
+  "feature_flags": {"weight_based": false, "batch_expiry": false, "serial_numbers": true,
+                     "prescriptions": true, "recipes": false, "made_to_order": false, "quick_tap_menu": false},
+  "code_format": {"separator": "-", "segments": [
+    {"type": "department"}, {"type": "sequence", "length": 5}, {"type": "attribute", "name": "colour"}, {"type": "attribute", "name": "frame_size"}]},
+  "invoice_template": {"title": "Tax Invoice", "show_hsn": true, "paper": "A4", "show_serial": true, "show_prescription": true},
+  "terminology": {"frame_size": "Dial / frame size", "colour": "Colour"},
+  "size_charts": {"frame": ["XS", "S", "M", "L"], "dial": ["36MM", "40MM", "42MM", "44MM"]},
+  "enabled_modules": ["inventory", "pos", "customers", "offers", "promotions", "feedback", "messaging", "reports", "counting"],
+  "colours": [{"code": "BLK", "label": "Black"}, {"code": "SLV", "label": "Silver"}, {"code": "GLD", "label": "Gold"}, {"code": "BRN", "label": "Brown"}],
+  "common_attributes": [
+    {"name": "colour", "label": "Colour", "data_type": "colour", "is_required": true, "is_variant": true, "options": "@colours"},
+    {"name": "frame_size", "label": "Dial / frame size", "data_type": "size", "is_required": true, "is_variant": true, "options": "@size_chart:frame"},
+    {"name": "warranty_months", "label": "Warranty (months)", "data_type": "number", "is_required": false, "is_variant": false}
+  ],
+  "catalogue": [
+    {"code": "WT", "name": "Watches", "children": [], "hsn": "9102"},
+    {"code": "FR", "name": "Frames", "children": [], "hsn": "9003"},
+    {"code": "SG", "name": "Sunglasses", "children": [], "hsn": "9004"},
+    {"code": "LN", "name": "Lenses", "children": [], "hsn": "9001", "gst_rate": "12"},
+    {"code": "AC", "name": "Accessories", "children": [], "hsn": "4202"}
+  ]
+}

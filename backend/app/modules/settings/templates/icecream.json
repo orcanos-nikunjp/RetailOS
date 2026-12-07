@@ -1,0 +1,27 @@
+{
+  "business_type": "ice_cream",
+  "name": "Ice-cream parlour",
+  "tax_regime": {"regime": "GST", "prices_include_tax": true, "default_gst_rate": "5", "price_rules": []},
+  "units": ["PCS", "SCOOP"],
+  "feature_flags": {"weight_based": false, "batch_expiry": false, "serial_numbers": false,
+                     "prescriptions": false, "recipes": true, "made_to_order": true, "quick_tap_menu": true},
+  "code_format": {"separator": "-", "segments": [
+    {"type": "department"}, {"type": "sequence", "length": 4}, {"type": "attribute", "name": "size"}, {"type": "attribute", "name": "flavour"}]},
+  "invoice_template": {"title": "Tax Invoice", "show_hsn": true, "paper": "80mm"},
+  "terminology": {"size": "Cup size", "flavour": "Flavour"},
+  "size_charts": {"cup": ["S", "M", "L"]},
+  "enabled_modules": ["inventory", "pos", "customers", "offers", "feedback", "messaging", "reports"],
+  "colours": [],
+  "common_attributes": [
+    {"name": "size", "label": "Cup size", "data_type": "size", "is_required": true, "is_variant": true, "options": "@size_chart:cup"},
+    {"name": "flavour", "label": "Flavour", "data_type": "list", "is_required": true, "is_variant": true,
+     "options": [{"code": "VAN", "label": "Vanilla"}, {"code": "CHO", "label": "Chocolate"}, {"code": "STR", "label": "Strawberry"}, {"code": "MNG", "label": "Mango"}]}
+  ],
+  "catalogue": [
+    {"code": "SC", "name": "Scoops", "children": [], "hsn": "2105"},
+    {"code": "SU", "name": "Sundaes", "children": [], "hsn": "2105"},
+    {"code": "SH", "name": "Shakes", "children": [], "hsn": "2202", "gst_rate": "12"},
+    {"code": "CN", "name": "Cones", "children": [], "hsn": "2105"},
+    {"code": "TP", "name": "Take-home packs", "children": [], "hsn": "2105", "gst_rate": "18"}
+  ]
+}

@@ -1,0 +1,89 @@
+[project]
+name = "retailos-backend"
+version = "1.0.0"
+description = "RetailOS POS and inventory API (modular monolith)"
+requires-python = ">=3.14"  # uuid.uuid7 is in the standard library from 3.14
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "pydantic>=2.7",
+  "sqlalchemy>=2.0",
+  "alembic>=1.13",
+  "psycopg[binary]>=3.2",
+  "argon2-cffi>=23.1",
+  "pyjwt>=2.8",
+  "cryptography>=42",
+  "pillow>=10",
+  "openpyxl>=3.1",
+  "httpx>=0.27",
+  "python-multipart>=0.0.9",
+  "anthropic>=0.40",
+  "fpdf2>=2.7",
+  "tzdata>=2024.1",
+  "email-validator>=2.1",
+]
+
+[project.optional-dependencies]
+# WeasyPrint needs Pango/GTK system libraries; installed in the Docker image.
+pdf = ["weasyprint>=62"]
+dev = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "schemathesis>=3.30",
+  "bandit>=1.7",
+  "pip-audit>=2.7",
+  "import-linter>=2.0",
+  "types-openpyxl",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S101", "B008", "RUF012", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S603", "S608"]
+# Report SQL is assembled only from identifiers whitelisted by the semantic layer; all values are bound parameters.
+"app/modules/reports/**" = ["S608"]
+# pg_dump / pg_restore are fixed binaries called without a shell; arguments are not user input.
+"app/modules/settings/application/backups.py" = ["S603"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app/modules/*/domain", "app/shared/kernel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "req(id): requirement ID covered by the test",
+  "journey(n): critical end-to-end journey number",
+]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/worker.py", "app/seed.py"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain layers import no framework or infrastructure"
+type = "forbidden"
+source_modules = [
+  "app.modules.catalogue.domain", "app.modules.inventory.domain", "app.modules.pos.domain",
+  "app.modules.customers.domain", "app.modules.users.domain", "app.modules.counting.domain",
+  "app.modules.offers.domain", "app.modules.promotions.domain", "app.modules.feedback.domain",
+  "app.modules.messaging.domain", "app.modules.reports.domain", "app.modules.ai.domain",
+  "app.modules.settings.domain",
+]
+forbidden_modules = ["sqlalchemy", "fastapi", "httpx", "anthropic", "starlette", "psycopg"]

@@ -1,0 +1,35 @@
+# RetailOS web front door (NFR-06: HTTPS on the local network).
+# RETAILOS_HOST is the name or IP the shop's devices use, e.g. retailos.local or 192.168.1.20.
+# `tls internal` issues a certificate from Caddy's own local CA; install its root on each device once
+# (see docs/runbooks/install.md).
+{
+	admin off
+}
+
+{$RETAILOS_HOST:localhost} {
+	tls internal
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# The service worker must always be fresh; hashed assets can be cached for a year.
+		@sw path /sw.js /registerSW.js /manifest.webmanifest
+		header @sw Cache-Control "no-cache"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+}

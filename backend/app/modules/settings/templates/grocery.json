@@ -1,0 +1,27 @@
+{
+  "business_type": "grocery",
+  "name": "Grocery store",
+  "tax_regime": {"regime": "GST", "prices_include_tax": true, "default_gst_rate": "5", "price_rules": []},
+  "units": ["PCS", "KG", "G", "L", "ML"],
+  "feature_flags": {"weight_based": true, "batch_expiry": true, "serial_numbers": false,
+                     "prescriptions": false, "recipes": false, "made_to_order": false, "quick_tap_menu": false},
+  "code_format": {"separator": "-", "segments": [
+    {"type": "department"}, {"type": "sequence", "length": 6}, {"type": "attribute", "name": "pack_size"}]},
+  "invoice_template": {"title": "Tax Invoice", "show_hsn": true, "paper": "80mm", "show_mrp": true},
+  "terminology": {"pack_size": "Pack size", "product": "Item"},
+  "size_charts": {"packs": ["100G", "250G", "500G", "1KG", "5KG", "500ML", "1L", "LOOSE"]},
+  "enabled_modules": ["inventory", "pos", "customers", "offers", "promotions", "feedback", "messaging", "reports", "counting"],
+  "colours": [],
+  "common_attributes": [
+    {"name": "pack_size", "label": "Pack size", "data_type": "size", "is_required": true, "is_variant": true, "options": "@size_chart:packs"},
+    {"name": "expiry_date", "label": "Expiry date", "data_type": "date", "is_required": false, "is_variant": false},
+    {"name": "batch_no", "label": "Batch number", "data_type": "text", "is_required": false, "is_variant": false}
+  ],
+  "catalogue": [
+    {"code": "ST", "name": "Staples", "children": [{"code": "RIC", "name": "Rice", "hsn": "1006", "gst_rate": "5"}, {"code": "ATA", "name": "Flour", "hsn": "1101", "gst_rate": "5"}]},
+    {"code": "DY", "name": "Dairy", "children": [{"code": "MLK", "name": "Milk", "hsn": "0401", "gst_rate": "0"}, {"code": "PNR", "name": "Paneer", "hsn": "0406", "gst_rate": "5"}]},
+    {"code": "SN", "name": "Snacks", "children": [{"code": "CHP", "name": "Chips", "hsn": "2106", "gst_rate": "5"}]},
+    {"code": "BV", "name": "Beverages", "children": [{"code": "TEA", "name": "Tea", "hsn": "0902", "gst_rate": "5"}]},
+    {"code": "HH", "name": "Household", "children": [{"code": "DET", "name": "Detergent", "hsn": "3402", "gst_rate": "18"}]}
+  ]
+}

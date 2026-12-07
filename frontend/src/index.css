@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+}
+
+@keyframes flash-ok { from { background-color: #bbf7d0; } to { background-color: transparent; } }
+@keyframes flash-err { from { background-color: #fecaca; } to { background-color: transparent; } }
+.flash-ok { animation: flash-ok 0.6s ease-out; }
+.flash-err { animation: flash-err 0.9s ease-out; }

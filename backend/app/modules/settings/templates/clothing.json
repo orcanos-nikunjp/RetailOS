@@ -1,0 +1,59 @@
+{
+  "business_type": "clothing",
+  "name": "Clothing shop",
+  "tax_regime": {
+    "regime": "GST",
+    "prices_include_tax": true,
+    "default_gst_rate": "5",
+    "price_rules": [
+      {"name": "Apparel GST by value per piece", "category_codes": ["*"],
+       "slabs": [{"max_taxable": "2500.00", "rate": "5"}, {"max_taxable": null, "rate": "18"}]}
+    ]
+  },
+  "units": ["PCS"],
+  "feature_flags": {"weight_based": false, "batch_expiry": false, "serial_numbers": false,
+                     "prescriptions": false, "recipes": false, "made_to_order": false, "quick_tap_menu": false},
+  "code_format": {"separator": "-", "segments": [
+    {"type": "department"}, {"type": "category"}, {"type": "sequence", "length": 5},
+    {"type": "attribute", "name": "size"}, {"type": "attribute", "name": "colour"}]},
+  "invoice_template": {"title": "Tax Invoice", "show_hsn": true, "paper": "80mm"},
+  "terminology": {"size": "Size", "colour": "Colour", "product": "Style"},
+  "size_charts": {
+    "adult": ["XS", "S", "M", "L", "XL", "XXL"],
+    "kids": ["0-6M", "6-12M", "1Y", "2Y", "4Y", "6Y", "8Y", "10Y", "12Y", "14Y"],
+    "waist": ["28", "30", "32", "34", "36", "38", "40"],
+    "innerwear": ["75", "80", "85", "90", "95", "100"]
+  },
+  "enabled_modules": ["inventory", "pos", "customers", "offers", "promotions", "feedback", "messaging", "reports", "ai", "counting"],
+  "colours": [
+    {"code": "BLK", "label": "Black"}, {"code": "WHT", "label": "White"}, {"code": "BLU", "label": "Blue"},
+    {"code": "RED", "label": "Red"}, {"code": "GRN", "label": "Green"}, {"code": "YEL", "label": "Yellow"},
+    {"code": "PNK", "label": "Pink"}, {"code": "GRY", "label": "Grey"}, {"code": "NVY", "label": "Navy"},
+    {"code": "MRN", "label": "Maroon"}, {"code": "BRN", "label": "Brown"}, {"code": "MLT", "label": "Multi"}
+  ],
+  "common_attributes": [
+    {"name": "size", "label": "Size", "data_type": "size", "is_required": true, "is_variant": true, "options": "@size_chart:adult"},
+    {"name": "colour", "label": "Colour", "data_type": "colour", "is_required": true, "is_variant": true, "options": "@colours"},
+    {"name": "fabric", "label": "Fabric", "data_type": "text", "is_required": false, "is_variant": false},
+    {"name": "fit", "label": "Fit", "data_type": "list", "is_required": false, "is_variant": false, "options": ["Slim", "Regular", "Relaxed", "Oversized"]},
+    {"name": "season", "label": "Season", "data_type": "list", "is_required": false, "is_variant": false, "options": ["Summer", "Winter", "Monsoon", "Festive", "All season"]},
+    {"name": "pattern", "label": "Pattern", "data_type": "text", "is_required": false, "is_variant": false},
+    {"name": "sleeve", "label": "Sleeve", "data_type": "text", "is_required": false, "is_variant": false},
+    {"name": "alteration_notes", "label": "Alteration notes", "data_type": "text", "is_required": false, "is_variant": false}
+  ],
+  "catalogue": [
+    {"code": "M", "name": "Men", "children": [
+      {"code": "SHT", "name": "Shirts", "hsn": "6205"}, {"code": "TSH", "name": "T-shirts", "hsn": "6109"},
+      {"code": "JNS", "name": "Jeans", "hsn": "6203", "size_chart": "waist"}]},
+    {"code": "W", "name": "Women", "children": [
+      {"code": "TOP", "name": "Tops", "hsn": "6206"}, {"code": "JNS", "name": "Jeans", "hsn": "6204", "size_chart": "waist"}]},
+    {"code": "K", "name": "Kids", "size_chart": "kids", "children": [
+      {"code": "TSH", "name": "T-shirts", "hsn": "6109"}, {"code": "FRK", "name": "Frocks", "hsn": "6209"}]},
+    {"code": "E", "name": "Ethnic", "children": [
+      {"code": "KRT", "name": "Kurtas", "hsn": "6211"}, {"code": "SAR", "name": "Sarees", "hsn": "5407"},
+      {"code": "LHG", "name": "Lehengas", "hsn": "6204"}]},
+    {"code": "U", "name": "Innerwear", "size_chart": "innerwear", "children": [
+      {"code": "BRF", "name": "Briefs", "hsn": "6107"}, {"code": "BRA", "name": "Bras", "hsn": "6212"},
+      {"code": "NGT", "name": "Nightwear", "hsn": "6208"}]}
+  ]
+}

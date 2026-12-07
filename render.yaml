@@ -1,0 +1,23 @@
+# Render Blueprint: RetailOS test deployment on the free tier. Database: Neon (free), connection string pasted
+# into RETAILOS_DATABASE_URL when the Blueprint is created. See docs/runbooks/cloud-test-deploy.md.
+services:
+  - type: web
+    name: retailos
+    runtime: docker
+    plan: free
+    region: singapore          # create the Neon database in AWS Singapore (ap-southeast-1) too
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: RETAILOS_DATABASE_URL
+        sync: false            # Render asks for it: paste the Neon connection string
+      - key: RETAILOS_JWT_SECRET
+        generateValue: true
+      - key: RETAILOS_SECRET_KEY
+        generateValue: true
+      - key: RETAILOS_DEMO_SEED
+        value: "1"             # first start loads a demo clothing shop (admin / Admin1234)
+      - key: RETAILOS_TIMEZONE
+        value: Asia/Kolkata
